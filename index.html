@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cafe Xebi cost planner</title>
+<meta name="description" content="Plan yearly cafe expenses and daily cup targets, and record daily sales.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Gabarito:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a0c29);--ink:light-dark(#26112f,#f6effc);--mute:light-dark(#65536f,#bfaecd);--line:light-dark(#dfd3e8,#432b5c);--soft:light-dark(#f3eafa,#28143d);--ube:#4a1d73;--act:light-dark(#4a1d73,#ffbe2e);--on:light-dark(#fff,#26112f);--mango:#ffbe2e;--bad:light-dark(#b3123c,#ff9db3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Gabarito,Figtree,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0}h2{font-size:clamp(28px,4.4vw,38px)}h3{font-size:20px}p{margin:0;max-width:68ch}
+.band{padding:clamp(32px,5vw,60px) max(16px,calc((100vw - 1160px)/2),4vw)}.soft{background:var(--soft)}
+.mute{color:var(--mute);font-size:15px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,.nav a{font:600 16px/1.2 Figtree,system-ui,sans-serif;min-height:44px;padding:10px 18px;border-radius:12px;border:1.5px solid var(--act);background:none;color:var(--act);cursor:pointer}
+button.main{background:var(--act);color:var(--on)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+input:not([type=checkbox]),select{font:16px Figtree,system-ui,sans-serif;width:100%;min-height:46px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:500;font-size:15px}label small{display:block;font-weight:400;font-size:13px;color:var(--mute)}label>input:not([type=checkbox]),label>select{margin-top:5px}
+input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--act);margin:0}
+.tick{display:flex;gap:12px;align-items:center;min-height:48px;padding:6px 0}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end;margin-bottom:20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;color:var(--ink);font-weight:400}
+.row b{font-weight:600}.row .mute{grid-column:1/-1}.row:hover b:first-child{text-decoration:underline}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:32px clamp(28px,5vw,64px);align-items:start}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#acct{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-block:10px;font-size:15px}#acct div{display:flex;flex-wrap:wrap;gap:8px}#acct button{font-size:14px;padding:8px 12px}#a-msg{width:100%;max-width:none}#a-msg:empty{display:none}
+</style></head><body>
+<div id="acct" class="band"><span>Your plan is saved in this browser. Download a backup often.</span><div><button id="a-save">Download backup</button><button id="a-load">Restore backup</button></div><input id="a-file" type="file" accept=".json,application/json" hidden><p id="a-msg" role="status"></p></div>
+<style>
+.hero{background:var(--ube);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 40px;align-items:center}
+.hero h1{font-size:clamp(22px,3vw,28px);font-weight:500}.hero .big{font-size:clamp(76px,13vw,150px);color:var(--mango);line-height:.95;margin-top:18px}
+.hero .say{font-size:clamp(20px,2.6vw,26px);font-weight:500;line-height:1.3}.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:24px 0 0}.facts dt{font-size:14px;color:#dcc9ee}.facts dd{margin:0;font:600 22px Gabarito,sans-serif}
+#glass{width:100%;max-width:470px;display:block;margin-inline:auto}
+#note{background:var(--mango);color:#26112f;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding-block:12px}#note[hidden]{display:none}#note button{border-color:#26112f;color:#26112f}
+.nav{display:flex;gap:8px;overflow-x:auto;padding-block:14px}.nav a{flex:none;text-decoration:none;display:flex;align-items:center;border-color:var(--line);color:var(--ink);font-size:15px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script><script src="account.js"></script>
+<div id="note" class="band" role="status"><span id="notet">Opening your plan…</span><button id="blank" hidden>Start with my own numbers</button></div>
+<style>.tabs{background:var(--ube);display:flex;gap:6px;overflow-x:auto;padding-block:12px 0}.tabs button{flex:none;border:0;border-radius:12px 12px 0 0;color:#dcc9ee;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tabs button[aria-selected=true]{background:#fff;color:#4a1d73}.hero{padding-top:28px}.hero .ren{border-color:#ffffff80;color:#fff;margin-top:12px;font-size:15px}[hidden]{display:none!important}</style>
+<main id="main" inert><div class="tabs band" role="tablist" aria-label="Branches" id="tabs"></div>
+<header class="band hero"><div><h1 id="h1">Cafe Xebi 2027 plan</h1><div class="big num" id="cups">–</div><p class="say" id="say"></p><dl class="facts" id="facts"></dl><button class="ren" id="ren" hidden>Rename branch</button></div>
+<svg id="glass" viewBox="0 0 360 400" role="img" aria-label="Glass showing the share of each expense"></svg></header>
+<style>.sm>:not(.tabs):not(.hero):not(#sales){display:none!important}main:not(.sm)>#sales{display:none}@media(max-width:640px){.sm #glass{display:none}}#sf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px;align-items:end;margin-bottom:12px}#sales .part{margin-top:44px}.mnav{display:flex;gap:8px}.mnav button{min-width:48px;padding-inline:12px}.mnav button:disabled{opacity:.35;cursor:default}
+#chart{position:relative;height:230px;display:flex;align-items:end;gap:2px;border-bottom:2px solid var(--ink);margin-top:34px}#chart i{flex:1;border-radius:3px 3px 0 0;background:var(--act)}#chart i.lo{background:var(--bad)}#chart u{position:absolute;inset-inline:0;border-top:2px dashed var(--mute);text-decoration:none;font-size:13px;line-height:1}#chart u span{position:absolute;inset-inline-end:0;bottom:4px;background:var(--bg);padding:2px 5px;border-radius:4px}#chart u.b span{inset-inline:0 auto;bottom:auto;top:4px}#ticks{display:flex;gap:2px;font-size:13px;color:var(--mute);margin-top:4px}#ticks span{flex:1;min-width:0;overflow:visible;white-space:nowrap}#dayList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));column-gap:clamp(28px,5vw,64px);margin-top:28px}</style>
+<section class="band" id="sales"><h2>Record cups sold</h2><p class="mute" style="margin:8px 0 20px">Enter one total a day for all branches together.</p>
+<form id="sf"><label>Date<input id="c-date" type="date" required></label><label>Cups sold<input id="c-cups" type="number" min="0" step="1" inputmode="numeric" required></label><label>Total sales in ₱ (optional)<input id="c-amt" type="number" min="0" step="any" inputmode="decimal"></label><button class="main" id="c-save">Save</button><button type="button" id="c-del" hidden>Delete this day</button></form><p class="mute" id="c-msg" role="status"></p>
+<div class="part"><div class="head" style="margin:0"><h2 id="sm-t"></h2><div class="mnav"><button id="m-prev" aria-label="Previous month">‹</button><button id="m-next" aria-label="Next month">›</button></div></div><p class="mute" id="sm-n" style="margin-top:8px"></p><div id="chart" role="img" aria-label="Cups sold each day against the target"></div><div id="ticks" aria-hidden="true"></div><div id="dayList"></div></div>
+<div class="part" id="useBox"><h2>Update your plan</h2><p style="margin:10px 0 16px" id="use-t"></p><button id="use"></button></div></section>
+<nav class="nav band" aria-label="Sections"><a href="#branches" data-v="all">Branches</a><a href="#price" data-v="all">Cups</a><a href="#staff">Staff</a><a href="#bills">Rent and bills</a><a href="#holidays" data-v="all">Holidays</a><a href="#months">Monthly</a></nav>
+<section class="band soft" id="start" hidden><h2>This branch is empty</h2><p style="margin:12px 0 18px">Copy the bills from your first branch, then change the bills that are different. Or add items below one by one.</p><button class="main" id="copy">Copy from Branch 1</button></section>
+<style>.brow{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;color:var(--ink);font-weight:400}.brow span{display:flex;justify-content:space-between;gap:12px}.brow b{font-weight:600}.brow i{display:block;height:22px;border-radius:0 6px 6px 0;margin:8px 0 6px;min-width:2px;background:var(--act)}.brow i.sh{background:#c79bf0}</style>
+<section class="band" id="branches" data-v="all"><div class="head"><h2 id="bh">Expenses by branch</h2></div><div id="brList"></div></section>
+<style>.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:18px;align-items:end}.res{font-size:20px;line-height:1.4;font-weight:500}.days{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.days label{position:relative}.days input{position:absolute;opacity:0;inset:0;width:100%;height:100%}.days span{display:grid;place-items:center;min-width:46px;height:44px;border:1.5px solid var(--line);border-radius:10px;font-size:14px}.days :checked+span{background:var(--act);color:var(--on);border-color:var(--act)}.days :focus-visible+span{outline:3px solid var(--mango)}fieldset{border:0;padding:0;margin:0}legend{font-weight:500;font-size:15px;padding:0}</style>
+<section class="band soft" id="price" data-v="all"><div class="head"><div><h2>Price and target</h2><p class="mute" style="margin-top:8px">One price and one target for all branches together</p></div></div>
+<div class="two"><div class="fields">
+<label>Average price per cup (₱)<input id="f-price" data-k="price" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Ingredients and cup cost (₱)<input id="f-cost" data-k="cost" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Sales tax (%)<input id="f-tax" data-k="tax" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Card and delivery fees (%)<input id="f-fee" data-k="fee" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Profit goal for the year (₱)<input id="f-profit" data-k="profit" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Monthly profit from food (₱)<input id="f-other" data-k="other" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Hours open per day<input id="f-hours" data-k="hours" type="number" min="1" max="24" step="any" inputmode="decimal"></label>
+<label>Total cups you expect per day<input id="f-expect" data-k="expect" type="number" min="0" step="any" inputmode="decimal"></label>
+</div><div><p class="res" id="gap"></p><p class="mute" style="margin:14px 0 20px" id="per"></p>
+<fieldset><legend>Days the branches open</legend><div class="days" id="openDays"></div></fieldset>
+<p class="mute" style="margin-top:16px">Put coffee, milk and cups in the ingredients cost only, not in your bills, so they aren't counted twice. If you're VAT-registered and your price includes 12% VAT, enter 10.7% as the tax.</p></div></div></section>
+<section class="band" id="staff"><div class="head"><h2 id="sh">Staff and benefits</h2><button class="main" data-add="s">Add staff</button></div>
+<div class="two"><div id="staffList"></div><div><h3>What to include</h3><p class="mute" style="margin-bottom:8px">Applies to every branch</p><div id="rules"></div></div></div><div id="staffSum" class="sum"></div></section>
+<style>.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px;margin-top:28px;padding-top:20px;border-top:2px solid var(--act)}.sum div{font-size:14px;color:var(--mute)}.sum b{display:block;font:600 24px Gabarito,sans-serif;color:var(--ink)}#billList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px clamp(28px,5vw,64px)}#billList h3{display:flex;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:2px solid var(--act)}</style>
+<section class="band soft" id="bills"><div class="head"><h2 id="eh">Rent, bills and other expenses</h2><button class="main" data-add="e">Add expense</button></div><div id="billList"></div></section>
+<style>#holList{columns:340px 2;column-gap:clamp(28px,5vw,64px)}.hol{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line)}.hol .row{border:0}.hol .tick{font-size:14px}</style>
+<section class="band" id="holidays" data-v="all"><div class="head"><div><h2>Holidays</h2><p class="mute" style="margin-top:8px">Untick a holiday if the branches will close. Amounts are the extra pay it adds.</p></div><button class="main" data-add="h">Add holiday</button></div><div id="holList"></div>
+<p class="mute" style="margin-top:18px">Dates follow Proclamation No. 1427. Eid'l Fitr and Eid'l Adha are estimates until they are proclaimed. Add your city or town holiday too.</p></section>
+<style>.mon{display:grid;grid-template-columns:3em minmax(0,1fr) 6.2em 6.4em;gap:12px;align-items:center;padding:7px 0}.mon i{display:block;height:24px;background:var(--mango);border-radius:0 6px 6px 0}.mon span{text-align:end}.mon.h{font-size:14px;color:#dcc9ee}.dark{background:var(--ube);color:#fff}.dark .mute{color:#dcc9ee}@media(max-width:480px){.mon{gap:8px;font-size:14px;grid-template-columns:2.2em minmax(0,1fr) 5.4em 4.8em}}</style>
+<section class="band dark" id="months"><div class="head"><div><h2 id="mh">Month by month</h2><p class="mute" style="margin-top:8px" id="mt"></p></div></div><div id="monList"></div></section>
+<footer class="band"><p class="mute">Estimates for planning, not payroll. Employer shares use current rates: SSS 10% plus EC, PhilHealth 2.5%, Pag-IBIG 2% up to ₱200. Overtime, night pay and work on rest days are not included. Confirm rates and exemptions with DOLE, SSS or your accountant.</p><p style="margin-top:18px"><button id="reset">Clear all branches</button></p></footer>
+</main>
+<style>dialog{width:min(520px,calc(100vw - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:18px;padding:24px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#1a0c29b3}dialog form{display:grid;gap:16px;margin-top:18px}.acts{display:flex;flex-wrap:wrap;gap:10px}.acts .del{margin-inline-start:auto;border-color:var(--bad);color:var(--bad)}#toast{position:fixed;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#26112f;color:#fff;border:1px solid #7a5b96;border-radius:14px;padding:8px 10px 8px 18px;display:flex;gap:14px;align-items:center;z-index:5}#toast[hidden]{display:none}#toast button{color:var(--mango);border:0}</style>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt" style="font-size:26px"></h2><form id="form"></form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
+<script>
+//CALC
+const YEAR=2027,MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const BASE={price:0,cost:0,tax:3,fee:0,profit:0,other:0,hours:10,expect:0,open:[1,1,1,1,1,1,1],reg:true,spec:true,gov:true,m13:true,sil:true};
+const HOL=[['0101',"New Year's Day",'r'],['0206','Chinese New Year','s'],['0310',"Eid'l Fitr (estimate)",'r'],['0325','Maundy Thursday','r'],['0326','Good Friday','r'],['0327','Black Saturday','s'],['0409','Araw ng Kagitingan','r'],['0501','Labor Day','r'],['0517',"Eid'l Adha (estimate)",'r'],['0612','Independence Day','r'],['0821','Ninoy Aquino Day','s'],['0830','National Heroes Day','r'],['1101',"All Saints' Day",'s'],['1102',"All Souls' Day",'s'],['1130','Bonifacio Day','r'],['1208','Immaculate Conception','s'],['1224','Christmas Eve','s'],['1225','Christmas Day','r'],['1230','Rizal Day','r'],['1231','Last day of the year','s']].map(([d,name,type])=>['h_'+d,{date:`${YEAR}-${d.slice(0,2)}-${d.slice(2)}`,name,type,open:true}]);
+const N=v=>Math.max(0,+v||0),dim=m=>new Date(YEAR,m+1,0).getDate();
+const list=(D,k)=>Object.entries(D).filter(([i,v])=>i.startsWith(k+'_')&&!v.gone).map(([id,v])=>({...v,id}));
+const hols=D=>list({...Object.fromEntries(HOL),...D},'h').sort((a,b)=>a.date<b.date?-1:1);
+function gov(gross,basic){if(!gross)return 0;const c=Math.min(35000,Math.max(5000,Math.round(gross/500)*500));return c*.1+(c<15000?10:30)+Math.min(100000,Math.max(10000,basic))*.025+Math.min(10000,gross)*.02}
+const BN=[1,2,3],RK=['reg','spec','gov','m13','sil'],pre=b=>b===1?'':b==='sh'?'sh.':`b${b}.`;
+// Prices, rules and holidays are the same for every branch; only expenses and staff belong to one.
+function view(D,b){const V={settings:{...BASE,...D.settings}};
+ for(const k in D){if(k.startsWith('h_')){V[k]=D[k];continue}const m=/^(?:(b\d+|sh)\.)?([se]_.+)$/.exec(k);if(!m)continue;const o=m[1]||'b1';
+  if(b==='all')V[m[2].slice(0,2)+o+'.'+m[2].slice(2)]=D[k];else if(o===(b==='sh'?'sh':'b'+b))V[m[2]]=D[k]}
+ return V}
+const plan=D=>({R:BN.map(b=>calc(view(D,b))),sh:calc(view(D,'sh')),all:calc(view(D,'all'))});
+function calc(D){
+ const S={...BASE,...D.settings},H=hols(D),by={},z=()=>Array(12).fill(0);
+ for(const h of H)(by[h.date]??=[]).push(h);
+ const days=[],od=z();
+ for(let m=0;m<12;m++)for(let d=1;d<=dim(m);d++){const w=new Date(YEAR,m,d).getDay(),hs=by[`${YEAR}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`]||[],open=!!S.open[w]&&hs.every(h=>h.open);days.push({m,w,hs,open,r:hs.filter(h=>h.type==='r').length});if(open)od[m]++}
+ const c={Staff:z(),'Holiday pay':z(),'Staff benefits':z()},parts={base:0,hol:0,gov:0,m13:0,sil:0},per={},hc={};
+ for(const s of list(D,'s')){
+  const q=N(s.count),r=N(s.rate),st=+s.start||0,mo=s.pay==='month',base=z(),hp=z(),works=x=>s.days[x.w]&&S.open[x.w];
+  const dr=mo?r*12/(days.filter(works).length||1):r;
+  for(const x of days){if(x.m<st)continue;const on=works(x)&&x.open;if(!mo&&on)base[x.m]+=r;if(!x.hs.length||!s.hol)continue;
+   let e=0;if(x.r){if(S.reg&&(on||!mo))e=dr*x.r}else if(S.spec&&on)e=dr*.3;
+   hp[x.m]+=e;if(e)hc[x.hs[0].id]=(hc[x.hs[0].id]||0)+e*q}
+  let t=0,by13=0;
+  for(let m=st;m<12;m++){if(mo)base[m]=r;const g=S.gov&&s.ben!==false?gov(base[m]+hp[m],base[m])*q:0,b=base[m]*q,h=hp[m]*q;c.Staff[m]+=b;c['Holiday pay'][m]+=h;c['Staff benefits'][m]+=g;parts.base+=b;parts.hol+=h;parts.gov+=g;by13+=b;t+=b+h+g}
+  const a=S.m13?by13/12:0,l=S.sil?dr*5*q*(12-st)/12:0;c['Staff benefits'][11]+=a+l;parts.m13+=a;parts.sil+=l;per[s.id]=t+a+l}
+ const ey={};
+ for(const e of list(D,'e')){const a=N(e.amount),mm=+e.month||0,k=e.cat;c[k]??=z();let t=0;
+  for(let m=0;m<12;m++){const v=e.freq==='month'?a:e.freq==='week'?a*dim(m)/7:e.freq==='day'?a*od[m]:e.freq==='quarter'?(m%3===mm%3?a:0):(m===mm?a:0);c[k][m]+=v;t+=v}ey[e.id]=t}
+ const sum=a=>a.reduce((x,y)=>x+y,0),mon=z().map((_,m)=>sum(Object.values(c).map(v=>v[m]))),total=sum(mon),open=sum(od);
+ const gain=N(S.price)*(1-(N(S.tax)+N(S.fee))/100)-N(S.cost),need=Math.max(0,total+N(S.profit)-N(S.other)*12);
+ return{S,H,c:Object.entries(c).map(([k,v])=>[k,sum(v)]).filter(x=>x[1]>0),parts,per,ey,hc,od,open,mon,total,gain,need,cupsY:gain>0?Math.ceil(need/gain):null,day:gain>0&&open?Math.ceil(need/gain/open):null,mday:mon.map((v,m)=>gain>0&&od[m]?Math.ceil(Math.max(0,v+N(S.profit)/12-N(S.other))/gain/od[m]):null)}}
+//END
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),P=v=>(v<0?'-':'')+'₱'+Math.round(Math.abs(v)).toLocaleString('en-US'),I=v=>v.toLocaleString('en-US');
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WO=[1,2,3,4,5,6,0],CATS=['Rent','Bills and utilities','Staff benefits','Supplies and cleaning','Marketing','Permits and taxes','Repairs and equipment','Loans','Other'],FQ={month:'Every month',week:'Every week',day:'Every open day',quarter:'Every 3 months',year:'Once a year',once:'One time'};
+const E=(name,cat,amount,freq='month',month=0)=>({name,cat,amount,freq,month}),W=(name,count,pay,rate,off)=>({name,count,pay,rate,days:WD.map((_,i)=>i===off?0:1),start:0,hol:true,ben:true});
+const EX={settings:{...BASE,price:140,cost:50,expect:90},s_1:W('Barista',2,'day',780,1),s_2:W('Cashier',1,'day',780,2),s_3:W('Shift supervisor',1,'month',24000,3),e_1:E('Rent','Rent',35000),e_2:E('Electricity','Bills and utilities',18000),e_3:E('Water','Bills and utilities',2500),e_4:E('Internet and phone','Bills and utilities',2500),e_5:E('Staff meals','Staff benefits',150,'day'),e_6:E('Cleaning supplies','Supplies and cleaning',2000),e_7:E('Business permit','Permits and taxes',15000,'year',0),e_8:E('Social media ads','Marketing',3000)};
+const put1=(b,o)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[pre(b)+k,v]));
+const EX1=EX,START={settings:{...BASE},e_1:E('Rent','Rent',0),e_2:E('Electricity','Bills and utilities',0),e_3:E('Water','Bills and utilities',0),e_4:E('Internet and phone','Bills and utilities',0)};
+const EXA={settings:EX.settings,e_1:EX.e_1,e_2:EX.e_2,e_3:EX.e_3,e_4:EX.e_4,...put1(2,{e_1:E('Rent','Rent',28000),e_2:E('Electricity','Bills and utilities',14000),e_3:E('Water','Bills and utilities',2000)}),...put1(3,{e_1:E('Rent','Rent',22000),e_2:E('Electricity','Bills and utilities',13000),e_3:E('Water','Bills and utilities',1800)}),...put1('sh',{s_1:EX.s_1,s_2:EX.s_2,s_3:EX.s_3,e_5:EX.e_5,e_8:EX.e_8,e_9:E('POS system','Other',1000)})};
+const BILLS=Object.fromEntries(Object.entries(START).filter(([k])=>k!=='settings')),NEW={...START,...put1(2,BILLS),...put1(3,BILLS)};
+const bname=b=>D.branches?.names?.[b-1]||'Branch '+b,K=id=>pre(BN.includes(tab)?tab:'sh')+id;
+let latest=null,D,A,V,tab='all',mode='loading',db=null,R,busy={},dirty=0,undoD=null,toastT,cur=null;
+D=EXA;try{const t=+localStorage.getItem('xebi-tab');if(BN.includes(t))tab=t;else if(localStorage.getItem('xebi-tab')==='sales')tab='sales'}catch{}
+const RULES=[['reg','Regular holiday pay','Double pay if they work, normal pay if daily staff are off'],['spec','Special day pay','30% extra if they work'],['gov','SSS, PhilHealth and Pag-IBIG','Your share as the employer'],['m13','13th month pay','Paid in December'],['sil','5 paid leave days','Counted as cash paid in December']];
+$('rules').innerHTML=RULES.map(([k,a,b])=>`<label class="tick"><input type="checkbox" id="f-${k}" data-k="${k}"><span>${a}<small>${b}</small></span></label>`).join('')+'<p class="mute" style="margin-top:8px">Shops with fewer than 10 regular workers may be exempt from regular holiday pay and paid leave. Untick those only after you confirm it.</p>';
+const dayBoxes=(p,a)=>WO.map(i=>`<label><input type="checkbox" id="${p}${i}" data-d="${i}" ${a[i]?'checked':''}><span>${WD[i]}</span></label>`).join('');
+$('openDays').innerHTML=dayBoxes('od',BASE.open);
+
+const old={},H=new Proxy({},{set(_,k,v){if(old[k]!==v){old[k]=v;$(k).innerHTML=v}return true}});
+function glass(){const g=$('glass'),t=R.total;if(!t){g.innerHTML='<path d="M12 20H168L148 385H32Z" fill="none" stroke="#fff" stroke-width="4"/><text x="186" y="200" fill="#fff" font-size="16">Add an expense</text><text x="186" y="222" fill="#fff" font-size="16">to fill the glass</text>';return}
+ const C={Rent:'#ffbe2e',Staff:'#fff3d9','Holiday pay':'#ff6f91','Staff benefits':'#c79bf0','Bills and utilities':'#a35a34'},X=['#76cfc4','#f29a62','#9db7ff','#e6df7a','#d9d2df','#e58fd0'];let xi=0;
+ let a=R.c.map(([k,v])=>[k,v,C[k]||X[xi++%6]]).sort((x,y)=>y[1]-x[1]);
+ if(a.length>7){const r=a.slice(6);a=[...a.slice(0,6),['Everything else',r.reduce((s,x)=>s+x[1],0),'#d9d2df']]}
+ let y=382,s='',L=[];for(const [k,v,c]of a){const h=v/t*318;y-=h;s+=`<rect x="0" y="${y}" width="180" height="${h+.6}" fill="${c}"/>`;L.push({k,v,c,m:y+h/2,y:y+h/2})}
+ for(let i=1;i<L.length;i++)L[i].y=Math.min(L[i].y,L[i-1].y-46);
+ let lo=Math.min(...L.map(l=>l.y));if(lo<22){L[L.length-1].y=22;for(let i=L.length-2;i>=0;i--)L[i].y=Math.max(L[i].y,L[i+1].y+46)}
+ g.innerHTML=`<defs><clipPath id="cp"><path d="M12 14H168L149 384H31Z"/></clipPath></defs><path d="M12 14H168L149 384H31Z" fill="#ffffff1f"/><g clip-path="url(#cp)">${s}<path d="M24 14H42L54 384H36Z" fill="#fff" opacity=".28"/><path d="M140 14H180V384H128Z" fill="#26112f" opacity=".13"/></g><path d="M10 12L30 390H150L170 12" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`+L.map(l=>{const x=168-19*(l.m-14)/370;return`<path d="M${x+3} ${l.m}L188 ${l.y}" stroke="#fff" opacity=".6"/><text x="194" y="${l.y-2}" fill="#fff" font-size="15" font-weight="600">${esc(l.k)}</text><text x="194" y="${l.y+16}" fill="#dcc9ee" font-size="15">${P(l.v)}</text>`}).join('')}
+
+function compare(){const a=[...BN.map((b,i)=>[bname(b),A.R[i].total,b]),['Shared staff and costs',A.sh.total,'']],mx=Math.max(1,...a.map(x=>x[1])),t=A.all.total||1;
+ H.brList=a.map(([n,v,b])=>{const h=`<span><b>${esc(n)}</b><b class="num">${P(v)}</b></span><i class="${b?'':'sh'}" style="width:${v/mx*100}%"></i><span class="mute">${P(v/12)} a month<em style="font-style:normal">${Math.round(v/t*100)}% of all expenses</em></span>`;return b?`<button class="brow" data-tab="${b}">${h}</button>`:`<div class="brow">${h}</div>`}).join('')}
+function draw(){const all=!BN.includes(tab);$('main').classList.toggle('sm',tab==='sales');A=plan(D);V=view(D,all?'sh':tab);R=all?A.all:A.R[tab-1];const Q=all?A.sh:R;const S=R.S;
+ H.tabs=['all','sales',...BN].map(b=>`<button role="tab" id="t-${b}" data-tab="${b}" aria-selected="${b===tab}">${b==='all'?'All branches':b==='sales'?'Daily sales':esc(bname(b))}</button>`).join('');
+ for(const e of document.querySelectorAll('[data-v]'))e.hidden=(e.dataset.v==='all')!==all;
+ $('h1').textContent=all?'Cafe Xebi 2027 plan':`Cafe Xebi, ${bname(tab)}, 2027`;$('ren').hidden=all;
+ $('sh').textContent=all?'Shared staff':'Staff and benefits';$('eh').textContent=all?'Shared costs':'Rent, bills and other expenses';
+ $('start').hidden=all||tab===1||Object.keys(D).some(k=>k.startsWith(pre(tab))&&!k.includes('.h_'));
+ $('copy').textContent='Copy from '+bname(1);const none=!all&&!list(V,'s').length;$('sh').textContent=all?'Shared staff':none?'Staff for this branch only':'Staff and benefits';$('rules').parentElement.hidden=none;$('staff').hidden=none;document.querySelector('.nav a[href="#staff"]').hidden=none;
+ if(all)compare();
+ $('cups').textContent=all?(R.day==null?'–':I(R.day)):P(R.total/12);$('cups').style.fontSize=all?'':'clamp(54px,9vw,104px)';
+ $('say').textContent=!all?`average a month for ${bname(tab)}, not counting shared staff and costs`:R.day!=null?(S.profit>0?'cups a day across all branches to cover every expense and reach your profit goal':'cups a day across all branches to cover every expense'):S.price>0?(R.open?'Your price per cup must be higher than its cost, tax and fees.':'Choose at least one day the cafe opens.'):'Enter your price per cup to see how many you need to sell.';
+ $('facts').innerHTML=(all?[['Expenses for the year',P(R.total)],['Average per month',P(R.total/12)],['Cups for the year',R.cupsY==null?'–':I(R.cupsY)],['Average per branch',R.day==null?'–':I(Math.ceil(R.day/BN.length))+' cups a day']]:[['Expenses for the year',P(R.total)],['Share of all expenses',Math.round(R.total/(A.all.total||1)*100)+'%'],['Cups a day to pay these',R.gain>0&&R.open?I(Math.ceil(R.total/R.gain/R.open)):'–']]).map(([a,b])=>`<div><dt>${a}</dt><dd class="num">${b}</dd></div>`).join('');
+ glass();
+ for(const e of document.querySelectorAll('[data-k]'))if(e.type==='checkbox')e.checked=!!S[e.dataset.k];else if(e!==document.activeElement)e.value=S[e.dataset.k]||(['tax','fee','profit','other'].includes(e.dataset.k)?0:'');
+ for(const e of $('openDays').querySelectorAll('input'))e.checked=!!S.open[e.dataset.d];
+ const pr=N(S.expect)*R.open*R.gain+N(S.other)*12-R.total;
+ $('gap').textContent=R.day==null?'Fill in your price and cost to see your result.':!N(S.expect)?'Enter the cups you expect per day to see your profit or loss.':`At ${I(+S.expect)} cups a day, all branches together ${pr>=0?'earn':'lose'} ${P(Math.abs(pr))} for the year.`+(S.expect<R.day?` You need ${I(Math.ceil(R.day-S.expect))} more a day.`:' You reach your target.');
+ $('per').textContent=S.price>0?`Each cup leaves ${R.gain<0?'-':''}₱${Math.abs(R.gain).toFixed(2)} to pay expenses. The branches open ${R.open} days in 2027.`:'';
+ H['staffList']=list(V,'s').map(s=>`<button class="row" data-ed="${esc(s.id)}"><b>${esc(s.name)}</b><b class="num">${P(Q.per[s.id])}</b><span class="mute">${I(N(s.count))} ${s.count==1?'person':'people'}, ${P(N(s.rate))} ${s.pay==='month'?'a month':'a day'} each, ${s.days.filter(Boolean).length} days a week${+s.start?', from '+MN[s.start]:''}</span></button>`).join('')||`<p class="mute">${all?'Add people who work for every branch, such as a manager or central kitchen staff.':'Your staff are shared by every branch, so they are listed in All branches. Add someone here only if they work at this branch alone.'}</p>`;
+ const p=all?A.sh.parts:R.parts;$('staffSum').hidden=!list(V,'s').length;$('staffSum').innerHTML=[['Basic pay',p.base],['Holiday pay',p.hol],['SSS, PhilHealth, Pag-IBIG',p.gov],['13th month',p.m13],['Paid leave',p.sil],['Staff total for the year',p.base+p.hol+p.gov+p.m13+p.sil]].map(([a,b])=>`<div>${a}<b class="num">${P(b)}</b></div>`).join('');
+ const es=list(V,'e');H['billList']=CATS.map(c=>{const a=es.filter(e=>e.cat===c);return a.length?`<div><h3><span>${c}</span><span class="num">${P(a.reduce((s,e)=>s+Q.ey[e.id],0))}</span></h3>${a.map(e=>`<button class="row" data-ed="${esc(e.id)}"><b>${esc(e.name)}</b><b class="num">${P(N(e.amount))}</b><span class="mute">${FQ[e.freq]}${['year','once','quarter'].includes(e.freq)?(e.freq==='quarter'?', starting ':', ')+MN[e.month]:''}, ${P(Q.ey[e.id])} for the year</span></button>`).join('')}</div>`:''}).join('')||`<p class="mute">${all?'Add costs that serve every branch, such as an accountant, marketing or a warehouse.':'No expenses yet.'}</p>`;
+ H['holList']=!all?'':R.H.map(h=>{const d=new Date(YEAR,h.date.slice(5,7)-1,+h.date.slice(8));return`<div class="hol"><button class="row" data-ed="${esc(h.id)}"><b>${esc(h.name)}</b><b class="num">${P(R.hc[h.id]||0)}</b><span class="mute">${WD[d.getDay()]}, ${MN[d.getMonth()]} ${d.getDate()}, ${h.type==='r'?'regular holiday':'special day'}</span></button><label class="tick"><input type="checkbox" id="o-${esc(h.id)}" data-open="${esc(h.id)}" ${h.open?'checked':''}>Open</label></div>`}).join('');
+ const mx=Math.max(...R.mon,1),hi=R.mon.indexOf(Math.max(...R.mon));$('mh').textContent=R.total&&Math.round(Math.min(...R.mon))===Math.round(mx)?`${P(mx)} every month`:R.total?`${new Date(YEAR,hi,1).toLocaleString('en-US',{month:'long'})} costs the most, ${P(R.mon[hi])}`:'Month by month';$('mt').textContent=all&&S.m13&&hi===11?'Set aside a little each month for 13th month pay and holiday pay.':all?'Total expenses and the cups a day each month needs.':'Expenses for this branch only.';
+ H['monList']='<div class="mon h"><b></b><b></b><span>Expenses</span><span>'+(all?'Cups a day':'')+'</span></div>'+R.mon.map((v,m)=>`<div class="mon"><b>${MN[m]}</b><i style="width:${v/mx*100}%"></i><span class="num">${P(v)}</span><span class="num">${!all?'':R.mday[m]==null?'–':I(R.mday[m])}</span></div>`).join('');
+ if(tab==='sales')sales()}
+
+// Daily sales: one record per day, id c_YYYY-MM-DD, for all branches together.
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,today=()=>iso(new Date()),pd=t=>new Date(+t.slice(0,4),t.slice(5,7)-1,+t.slice(8,10)),mname=(y,m)=>new Date(y,m,1).toLocaleString('en-US',{month:'long'});
+let picked=false,mo=null,avgM=null;
+const avg=a=>a.length?a.reduce((x,e)=>x+N(e.cups),0)/a.length:null;
+function loadDay(t){$('c-date').value=t;const e=D['c_'+t];$('c-cups').value=e?e.cups:'';$('c-amt').value=e?.amt||''}
+function sales(){const t=today(),now=new Date(),[y,m]=mo||[now.getFullYear(),now.getMonth()],goal=R.day,be=calc({...view(D,'all'),settings:{...R.S,profit:0}}).day;
+ $('c-date').max=t;if(!picked&&!$('c-cups').value&&!$('sf').contains(document.activeElement))loadDay(t);
+ const has=D['c_'+$('c-date').value];$('c-save').textContent=has?'Update':'Save';$('c-del').hidden=!has;
+ const E=Object.entries(D).filter(([k])=>/^c_\d{4}-\d\d-\d\d$/.test(k)).map(([k,v])=>({...v,d:k.slice(2)})).sort((a,b)=>a.d<b.d?1:-1),key=iso(new Date(y,m,1)).slice(0,7),M=E.filter(e=>e.d.startsWith(key)),am=avg(M);
+ const mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7),W=E.filter(e=>e.d>=iso(mon)&&e.d<=t),aw=avg(W),r0=x=>Math.round(x),pace=am==null||goal==null?null:am*R.open*R.gain+N(R.S.other)*12-R.total;avgM=am;
+ $('h1').textContent=`Cafe Xebi daily sales, ${mname(y,m)} ${y}`;$('cups').textContent=am==null?'–':I(r0(am));
+ const st=x=>be==null?'':x<be?`${I(Math.ceil(be-x))} below break-even`:x<goal?`Covers expenses, ${I(Math.ceil(goal-x))} below profit goal`:goal>be?'Reached profit goal':'Covers expenses';
+ $('say').textContent=am==null?'Record your first day below to see your average.':'cups a day on average. '+(be==null?'Enter your price per cup in All branches to see your target.':st(r0(am))+'.');
+ $('facts').innerHTML=[['Average this week',aw==null?'–':I(r0(aw))+' cups'],['Break-even a day',be==null?'–':I(be)+' cups'],['Profit goal a day',goal==null?'–':I(goal)+' cups'],['Year at this pace',pace==null?'–':(pace<0?'Lose ':'Earn ')+P(Math.abs(pace))]].map(([a,b])=>`<div><dt>${a}</dt><dd class="num" style="white-space:normal">${b}</dd></div>`).join('');
+ // glass: full to the goal line
+ const top=Math.max(goal||0,am||0,1)*1.08,Y=v=>384-v/top*350,h=Y(am||0);
+ $('glass').innerHTML=`<defs><clipPath id="cp"><path d="M12 14H168L149 384H31Z"/></clipPath></defs><path d="M12 14H168L149 384H31Z" fill="#ffffff1f"/><g clip-path="url(#cp)"><rect y="${h}" width="180" height="${400-h}" fill="${be!=null&&am<be?'#ff6f91':'#ffbe2e'}"/><path d="M24 14H42L54 384H36Z" fill="#fff" opacity=".28"/><path d="M140 14H180V384H128Z" fill="#26112f" opacity=".13"/></g><path d="M10 12L30 390H150L170 12" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`+(be==null?[]:goal>be?[[goal,'Profit goal',Math.min(Y(goal),Y(be)-44)],[be,'Break-even',Y(be)]]:[[be,'Break-even',Y(be)]]).map(([v,n,ly])=>`<path d="M14 ${Y(v)}H166L188 ${ly}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="194" y="${ly-1}" fill="#fff" font-size="15" font-weight="600">${n}</text><text x="194" y="${ly+17}" fill="#dcc9ee" font-size="15">${I(v)} cups</text>`).join('');
+ const sum=M.reduce((a,e)=>a+N(e.cups),0),paid=M.filter(e=>N(e.amt)&&N(e.cups)),ap=paid.reduce((a,e)=>a+N(e.amt),0)/(paid.reduce((a,e)=>a+N(e.cups),0)||1);
+ $('sm-t').textContent=`${mname(y,m)} ${y}`;$('sm-n').textContent=M.length?`${I(sum)} cups in ${M.length} ${M.length===1?'day':'days'} recorded.`+(paid.length?` Average sale ₱${ap.toFixed(2)} a cup; your plan uses ₱${N(R.S.price)}.`:''):'No days recorded this month.';
+ $('m-next').disabled=y===now.getFullYear()&&m===now.getMonth();
+ const nd=new Date(y,m+1,0).getDate(),by=Object.fromEntries(M.map(e=>[+e.d.slice(8),e])),mx=Math.max(goal||0,...M.map(e=>N(e.cups)),1)*1.12;
+ H.chart=Array.from({length:nd},(_,i)=>{const e=by[i+1],v=N(e?.cups);return`<i class="${be!=null&&v<be?'lo':''}" style="height:${e?Math.max(1,v/mx*100):0}%" title="${e?`${MN[m]} ${i+1}: ${I(v)} cups`:''}"></i>`}).join('')+(be==null?'':`<u class="b" style="bottom:${be/mx*100}%"><span>Break-even ${I(be)}</span></u>`+(goal>be?`<u style="bottom:${goal/mx*100}%"><span>Profit goal ${I(goal)}</span></u>`:''));
+ H.ticks=Array.from({length:nd},(_,i)=>`<span>${i%7?'':i+1}</span>`).join('');
+ H.dayList=M.map(e=>{const d=pd(e.d);return`<button class="row" data-day="${esc(e.d)}"><b>${WD[d.getDay()]}, ${MN[d.getMonth()]} ${d.getDate()}</b><b class="num">${I(N(e.cups))} cups</b><span class="mute">${st(N(e.cups))}${N(e.amt)?`${be==null?'':', '}${P(N(e.amt))} sales`:''}</span></button>`}).join('');
+ $('useBox').hidden=am==null;if(am!=null){$('use-t').textContent=`Your plan expects ${N(R.S.expect)?I(N(R.S.expect)):'no'} cups a day. Your recorded average for ${mname(y,m)} is ${I(r0(am))}.`;$('use').textContent=`Use ${I(r0(am))} as expected cups`}}
+$('c-date').onchange=()=>{const v=$('c-date').value;picked=v!==today();if(v){const e=D['c_'+v];if(e||!$('c-cups').value)loadDay(v)}$('c-msg').textContent='';draw()};
+$('sf').onsubmit=e=>{e.preventDefault();const d=$('c-date').value,t=today();if(!d||d>t)return;const v={cups:N($('c-cups').value)};if(N($('c-amt').value))v.amt=N($('c-amt').value);
+ commit({['c_'+d]:v});const p=pd(d);mo=[p.getFullYear(),p.getMonth()];let n=p;do{n=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)}while(iso(n)<=t&&D['c_'+iso(n)]);
+ const next=iso(n)<=t?iso(n):d;picked=next!==t;loadDay(next);$('c-msg').textContent=`${MN[p.getMonth()]} ${p.getDate()} recorded: ${I(v.cups)} cups.`+(next!==d?` Next is ${MN[n.getMonth()]} ${n.getDate()}.`:'');draw()};
+$('c-del').onclick=()=>{const d=$('c-date').value;commit({['c_'+d]:null},'Day deleted');loadDay(d);draw()};
+const step=k=>{const n=new Date();const[y,m]=mo||[n.getFullYear(),n.getMonth()],d=new Date(y,m+k,1);mo=[d.getFullYear(),d.getMonth()];draw()};$('m-prev').onclick=()=>step(-1);$('m-next').onclick=()=>step(1);
+$('use').onclick=()=>commit({settings:{...BASE,...D.settings,expect:Math.round(avgM)}},'Expected cups updated');
+function note(t,b){$('note').hidden=!t;$('notet').textContent=t||'';$('blank').hidden=!b}
+function take(){if(!latest||dirty||Object.keys(busy).length)return;const n={};for(const x of latest.docs)n[x.id]=x.data();latest=null;D=n;if(mode!=='live')setMode('live');draw()}
+function setMode(m){mode=m;$('main').inert=m==='loading';note(m==='example'?'These are example numbers. Tap any item to change it, or start blank.':'',m==='example')}
+let run=0;const wait=[],slot=()=>run<3?(run++,Promise.resolve()):new Promise(f=>wait.push(f)),free=()=>wait.length?wait.shift()():run--;
+const put=(id,v)=>{if(!db){try{localStorage.setItem('xebi-plan',JSON.stringify(D))}catch{}return}
+ const b=busy[id]??={};b.v=v;if(b.on)return;b.on=1;(async()=>{await slot();try{while('v'in b){const x=b.v;delete b.v;const r=db.doc('plan/'+id);let tries=0;for(;;)try{x?await r.set(x):await r.delete();break}catch(e){if(tries++||!['unavailable','resource_exhausted'].includes(e?.code))throw e;await new Promise(f=>setTimeout(f,800+Math.random()*800))}}}catch(e){note('That change could not be saved. Check your connection, then edit it again.')}free();delete busy[id];take()})()};
+function commit(ch,msg){const old=D,first=mode==='example';D={...D};for(const k in ch)ch[k]?D[k]=ch[k]:delete D[k];
+ const all=first?D:ch;if(first)setMode(db?'live':'local');for(const k in all)put(k,D[k]||null);
+ draw();if(msg){undoD=old;$('tt').textContent=msg;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,8000)}}
+const diff=to=>{const ch={};for(const k of new Set([...Object.keys(D),...Object.keys(to)]))if(D[k]!==to[k])ch[k]=to[k]||null;return ch};
+$('undo').onclick=()=>{if(undoD)commit(diff(undoD));undoD=null;$('toast').hidden=true};
+const go=t=>{saveS();tab=t;try{localStorage.setItem('xebi-tab',t)}catch{}draw();$('t-'+t)?.scrollIntoView({block:'nearest',inline:'nearest'})};
+$('copy').onclick=()=>{const src=view(D,1),ch={};for(const k in src)if(/^[se]_/.test(k))ch[K(k)]=src[k];commit(ch,'Copied from '+bname(1))};
+$('ren').onclick=()=>openD('b',String(tab),{name:bname(tab)});
+$('blank').onclick=()=>commit(diff(NEW),'Blank plan ready');$('reset').onclick=()=>commit(diff({...NEW,...Object.fromEntries(Object.entries(D).filter(([k])=>k.startsWith('c_')))}),'Plan cleared. Daily sales are kept.');
+
+let st,dirty0='settings';const saveS=()=>{clearTimeout(st);if(dirty){dirty=0;{const id=dirty0;commit({[id]:D[id]})}}};
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset?.k;if(!k||t.type==='checkbox')return;const id='settings';dirty=1;dirty0=id;D={...D,[id]:{...BASE,...D[id],[k]:N(t.value)}};draw();clearTimeout(st);st=setTimeout(saveS,700)});
+document.addEventListener('change',e=>{const t=e.target;if(t.closest('dialog'))return;const id0=RK.includes(t.dataset.k)?'settings':'settings',S={...BASE,...D[id0]};
+ if(t.dataset.k){if(t.type==='checkbox')commit({[id0]:{...S,[t.dataset.k]:t.checked}});else saveS()}
+ else if(t.dataset.d&&t.closest('#openDays')){const o=[...S.open];o[t.dataset.d]=t.checked?1:0;commit({[id0]:{...S,open:o}})}
+ else if(t.dataset.open){const id=t.dataset.open;commit({[id]:{...root(id),open:t.checked}});$('o-'+id)?.focus()}});
+
+const root=id=>D[id]||HOL.find(h=>h[0]===id)?.[1]||{open:true};
+const opt=(o,v)=>o.map(([a,b])=>`<option value="${a}" ${String(a)===String(v)?'selected':''}>${b}</option>`).join(''),MO=MN.map((m,i)=>[i,m]);
+const F={
+ b:v=>`<label>Branch name<input id="d-name" required maxlength="40" value="${esc(v.name)}"></label>`,
+ s:v=>`<label>Role or name<input id="d-name" required maxlength="60" value="${esc(v.name)}"></label><div class="fields"><label>How many people<input id="d-count" type="number" min="1" step="1" required value="${esc(v.count)}"></label><label>Paid by<select id="d-pay">${opt([['day','Day'],['month','Month']],v.pay)}</select></label><label>Pay per person (₱)<input id="d-rate" type="number" min="0" step="any" inputmode="decimal" required value="${esc(v.rate||'')}"></label><label>Starts in<select id="d-start">${opt(MO,v.start)}</select></label></div><fieldset><legend>Work days</legend><div class="days">${dayBoxes('d-w',v.days)}</div></fieldset><div><label class="tick"><input type="checkbox" id="d-hol" ${v.hol?'checked':''}>Gets holiday pay</label><label class="tick"><input type="checkbox" id="d-ben" ${v.ben!==false?'checked':''}>Cafe pays SSS, PhilHealth and Pag-IBIG</label></div>`,
+ e:v=>`<label>Expense<input id="d-name" required maxlength="60" value="${esc(v.name)}"></label><label>Group<select id="d-cat">${opt(CATS.map(c=>[c,c]),v.cat)}</select></label><div class="fields"><label>Amount (₱)<input id="d-amount" type="number" min="0" step="any" inputmode="decimal" required value="${esc(v.amount||'')}"></label><label>How often<select id="d-freq">${opt(Object.entries(FQ),v.freq)}</select></label><label id="mw">Month<select id="d-month">${opt(MO,v.month)}</select></label></div>`,
+ h:v=>`<label>Holiday<input id="d-name" required maxlength="60" value="${esc(v.name)}"></label><div class="fields"><label>Date<input id="d-date" type="date" min="${YEAR}-01-01" max="${YEAR}-12-31" required value="${esc(v.date)}"></label><label>Type<select id="d-type">${opt([['r','Regular holiday'],['s','Special non-working day']],v.type)}</select></label></div><label class="tick"><input type="checkbox" id="d-open" ${v.open?'checked':''}>Branches are open</label>`};
+const T={b:'branch',s:'staff',e:'expense',h:'holiday'},fresh={s:()=>W('',1,'day',0,0),e:()=>E('','Bills and utilities',0),h:()=>({name:'',date:`${YEAR}-01-01`,type:'s',open:true})};
+const mw=()=>{const f=$('d-freq');if(f)$('mw').hidden=!['quarter','year','once'].includes(f.value)};
+function read(){const k=cur.k;if(k==='b')return{name:$('d-name').value.trim()};const g=i=>$('d-'+i).value,b=i=>$('d-'+i).checked;return k==='s'?{name:g('name').trim(),count:N(g('count')),pay:g('pay'),rate:N(g('rate')),start:+g('start'),days:WD.map((_,i)=>$('d-w'+i).checked?1:0),hol:b('hol'),ben:b('ben')}:k==='e'?{name:g('name').trim(),cat:g('cat'),amount:N(g('amount')),freq:g('freq'),month:+g('month')}:{name:g('name').trim(),date:g('date'),type:g('type'),open:b('open')}}
+function openD(k,id,v){cur={k,id};$('dt').textContent=(id?'Edit ':'Add ')+T[k];$('form').innerHTML=F[k](v)+`<div class="acts"><button class="main">Save</button><button type="button" id="cancel">Cancel</button>${id?'<button type="button" class="del" id="del">Delete</button>':''}</div>`.replace(k==='b'?/<button type="button" class="del".*?<\/button>/:/$^/,'');mw();if(!$('dlg').open)$('dlg').showModal()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab)go(+b.dataset.tab||b.dataset.tab);
+ else if(b.dataset.add)openD(b.dataset.add,null,fresh[b.dataset.add]());
+ else if(b.dataset.day){picked=true;loadDay(b.dataset.day);draw();$('sales').scrollIntoView();$('c-cups').focus({preventScroll:true})}
+ else if(b.dataset.ed){const id=b.dataset.ed,k=id[0];openD(k,id,k==='h'?R.H.find(x=>x.id===id):V[id])}
+ else if(b.id==='cancel')$('dlg').close();
+ else if(b.id==='del'){const {id,k}=cur,n=read().name;$('dlg').close();commit({[k==='h'?id:K(id)]:HOL.some(h=>h[0]===id)?{...HOL.find(h=>h[0]===id)[1],gone:true}:null},`${n||'Item'} deleted`)}});
+$('form').onchange=mw;$('dlg').addEventListener('close',()=>cur=null);
+$('form').onsubmit=e=>{e.preventDefault();const v=read(),id=cur.id||cur.k+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const k=cur.k;$('dlg').close();
+ if(k==='b'){const names=BN.map(bname);names[tab-1]=v.name;return commit({branches:{...D.branches,names}})}
+ commit({[k==='h'?id:K(id)]:v})};
+draw();
+
+const hot=window.claude?.hot;hot?.snapshot?.(()=>cur?{tab,k:cur.k,id:cur.id,v:read()}:{sale:[$('c-date').value,$('c-cups').value,$('c-amt').value]});hot?.ready?.(d=>{if(d?.sale?.[1]){picked=true;['date','cups','amt'].forEach((k,i)=>$('c-'+k).value=d.sale[i])}if(d?.k&&F[d.k]&&(d.tab==='all'||BN.includes(d.tab))){tab=d.tab;draw();openD(d.k,d.id,d.v)}});
+const late=setTimeout(()=>{if(mode==='loading')note('Still trying to reach your saved plan. Check your connection.')},10000);
+function local(){clearTimeout(late);let v;try{v=JSON.parse(localStorage.getItem('xebi-plan'))}catch{}if(v){D=v;setMode('local')}else{D=EXA;setMode('example')}draw()}
+(async()=>{let d=null;try{d=await window.claude?.use?.('db')}catch{}if(!d)return local();db=d;
+ db.collection('plan').onSnapshot(q=>{if(q.metadata.fromCache&&(q.empty||mode==='loading'))return;clearTimeout(late);
+  if(q.empty){if(mode==='loading'){D=EXA;setMode('example');draw()}return}
+  latest=q;take()},
+ ()=>{clearTimeout(late);$('main').inert=true;note('Your saved plan can\'t be reached right now. Reopen this page to try again.')})})();
+}
+</script><script>
+{const $=i=>document.getElementById(i),KEY='xebi-plan',say=t=>$('a-msg').textContent=t;let pending=null;
+ $('a-save').onclick=async()=>{let plan=null;try{plan=window.xebiCloud?.active()?await xebiCloud.plan():JSON.parse(localStorage.getItem(KEY))}catch{return say('The backup could not be made. Check your connection, then try again.')}if(!plan||!Object.keys(plan).length)return say('Nothing to back up yet. Enter your own numbers first.');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'cafe-xebi',plan},null,1)],{type:'application/json'}));a.download='cafe-xebi-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);say('Backup downloaded. It includes staff pay, so keep it private.')};
+ $('a-load').onclick=async()=>{if(!pending)return $('a-file').click();try{if(window.xebiCloud?.active())await xebiCloud.replaceAll(pending);else localStorage.setItem(KEY,JSON.stringify(pending));location.reload()}catch{say('The plan could not be saved. Check your connection, then try again.')}};
+ $('a-file').onchange=async()=>{const f=$('a-file').files[0];if(!f)return;try{const b=JSON.parse(await f.text()),k=Object.keys(b.plan);
+  if(b.app!=='cafe-xebi'||!k.length||!k.every(i=>/^((b\d+|sh)\.)?[a-z][\w-]*$/.test(i)&&b.plan[i]&&typeof b.plan[i]==='object'&&!Array.isArray(b.plan[i])))throw 0;
+  pending=b.plan;$('a-load').textContent='Replace my plan';say(`This backup has ${k.length} saved items. Tap "Replace my plan" to use it instead of what is here now.`)}catch{pending=null;say('That file is not a Cafe Xebi backup.')}$('a-file').value=''}}
+</script></body></html>
